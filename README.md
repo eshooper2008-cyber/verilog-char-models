@@ -28,6 +28,8 @@ The training data (`verilog.txt`) and the trained weights are not in the repo.
 
 I sourced 20 MB of Verilog code from open-source projects. The file has 98 different characters, and each file (later each module) is separated by a `\0` character so the model can learn where one ends and the next begins. I kept the last 10% as a test set the model never trains on.
 
+![Train/test split](images/data_split.png)
+
 The first version of the data included chip-level files full of power-pin connections (`VPWR`, `VGND`, `VDD`, `VSS`). That turned out to be a problem (see "Generating code" below), so I rebuilt it to contain only `module ... endmodule` blocks, with no testbenches or power-pin hookups.
 
 ---
@@ -46,7 +48,13 @@ numbers, and predicts the next character:
 25,088 inputs → 256 (ReLU) → 256 (ReLU) → 98 scores → softmax → probabilities
 ```
 
+![The network](images/network.png)
+
 Almost all of the parameters are in the first layer: $25{,}088 \times 256 \approx 6.4$ million of the 6.5 million.
+
+![Weights per layer](images/weights_per_layer.png)
+
+That first layer is the model's biggest weakness: every one of the 256 character positions has its own 25,088 × 256 block of weights, so a pattern learned at one position has to be learned again at every other position.
 
 The loss is cross-entropy, $L = -\log p_{\text{correct}}$, averaged over the batch. A useful way to read it is $e^{L}$, roughly how many characters the model is "choosing between":
 
@@ -59,6 +67,10 @@ The loss is cross-entropy, $L = -\log p_{\text{correct}}$, averaged over the bat
 ---
 
 ## Training
+
+![One training step](images/training_step.png)
+
+Each of the 512 examples in a step is a 256-character piece of real Verilog and the one character that really came next. The loss is the average over all 512, and one backward pass works out how every weight should change to lower it.
 
 ![Loss curve](images/loss_curve.png)
 
