@@ -81,10 +81,11 @@ $$6 \times 6.5\text{M} \times 512 \times 30{,}000 \approx 6 \times 10^{14}\ \tex
 | Setup | Examples per second | Time for 15.4 million examples |
 |---|---|---|
 | GPU, 512 per step (measured) | about 23,000 | **about 10–12 minutes** (roughly 20 ms per step) |
-| CPU, 512 per step (estimate) | about 3,000–10,000 | roughly 25 minutes to 1.5 hours |
-| GPU, 1 per step (estimate) | about 1,000 | over 4 hours |
+| CPU, 512 per step (estimate) | about 5,000 | roughly 25 minutes to 1.5 hours |
+| GPU, 1 per step (estimate) | about 1,000 | roughly 3–6 hours |
+| CPU, 1 per step (estimate) | about 250 | roughly 14–21 hours |
 
-**Why 512 at once is so much faster.** One step on the GPU takes about the same time whether it handles 1 example or 512: the GPU's thousands of cores work on all 512 at the same time, and most of the time per step is fixed overhead (Python, launching GPU work, the optimizer update). Doing 512 per step spreads that overhead across 512 examples.
+**Why 512 at once is so much faster.** One step on the GPU takes about the same time whether it handles 1 example or 512: the GPU's thousands of cores work on all 512 at the same time, and most of the time per step is fixed overhead (Python, launching GPU work, the optimizer update). Doing 512 per step spreads that overhead across 512 examples. With 1 per step, both the GPU and the CPU spend almost all their time on overhead, and the CPU also has to read all 6.5 million weights from memory for every single example.
 
 **Why the GPU beats the CPU.** The work is almost all one big matrix multiply per layer: $512 \times 25{,}088$ inputs times $25{,}088 \times 256$ weights in the first layer, about 3.3 billion multiply-adds per step just for the forward pass. A GPU is built for exactly this. A CPU has a handful of cores, so the same multiply takes several times longer.
 
