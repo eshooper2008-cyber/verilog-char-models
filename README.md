@@ -15,6 +15,8 @@ The model is a plain multilayer perceptron (MLP).
 
 ## Autocomplete window
 
+**[Try it in your browser](https://eshooper2008-cyber.github.io/verilog-char-models/)**: no install, nothing to download. The model runs right in the web page.
+
 I made a small window for trying the model live. You type Verilog into the top box, and after every key press the bottom shows the model's 5 most likely next characters with their probabilities. Spaces, new lines and tabs show up as `' '`, `'\n'` and `'\t'`, and the end-of-module separator shows up as `'\x00'`. Each key press needs one pass through the model, so the suggestions update instantly.
 
 ### Where it is very confident: syntax and names it has already seen
