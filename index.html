@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verilog autocomplete</title>
+<style>
+  body { font-family: sans-serif; max-width: 860px; margin: 24px auto; padding: 0 12px; background: #f4f4f4; }
+  .window { border: 1px solid #7a8fb3; background: #fff; }
+  .title { background: #8aa4d0; color: #fff; font-weight: bold; font-size: 13px; text-align: center; padding: 4px; }
+  textarea { display: block; box-sizing: border-box; width: 100%; height: 360px; border: 0; border-bottom: 1px solid #000;
+             font: 16px Consolas, "DejaVu Sans Mono", monospace; padding: 4px; resize: vertical; outline: none; tab-size: 4; }
+  pre { margin: 0; padding: 4px; background: #d9d9d9; font: 16px Consolas, "DejaVu Sans Mono", monospace; min-height: 6em; }
+  p { color: #333; }
+</style>
+</head>
+<body>
+<p>Type Verilog in the box. After every key press the model shows its 5 most likely next characters.
+<a href="https://github.com/eshooper2008-cyber/verilog-char-models">Back to the repo</a></p>
+<div class="window">
+  <div class="title">Verilog autocomplete</div>
+  <textarea id="box" spellcheck="false" disabled>Loading model (26 MB)...</textarea>
+  <pre id="result"></pre>
+</div>
+<script>
+let chars, start, n, W1, b1, W2, b2, W3, b3;
+
+async function load() {
+  const meta = await (await fetch("chars.json")).json();
+  chars = meta.chars;
+  start = meta.start;
+  n = chars.length;
+  const w = new Float32Array(await (await fetch("model.bin")).arrayBuffer());
+  let k = 0;
+  function take(size) { const part = w.subarray(k, k + size); k += size; return part; }
+  W1 = take(256 * n * 256);  // stored as [256*n rows][256]
+  b1 = take(256);
+  W2 = take(256 * 256);
+  b2 = take(256);
+  W3 = take(n * 256);
+  b3 = take(n);
+}
+
+// The input is one-hot, so layer 1 just adds up one row of W1 per character.
+function predict(typed) {
+  const s = (start + typed).slice(-256);
+  const h1 = Float32Array.from(b1);
+  for (let pos = 0; pos < 256; pos++) {
+    const row = (pos * n + chars.indexOf(s[pos])) * 256;
+    for (let j = 0; j < 256; j++) h1[j] += W1[row + j];
+  }
+  for (let j = 0; j < 256; j++) h1[j] = Math.max(0, h1[j]);
+
+  const h2 = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let sum = b2[i];
+    for (let j = 0; j < 256; j++) sum += W2[i * 256 + j] * h1[j];
+    h2[i] = Math.max(0, sum);
+  }
+
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = b3[i];
+    for (let j = 0; j < 256; j++) sum += W3[i * 256 + j] * h2[j];
+    out[i] = sum;
+  }
+
+  const biggest = Math.max(...out);
+  let total = 0;
+  const probs = Array.from(out, v => { const e = Math.exp(v - biggest); total += e; return e; });
+  return probs.map(p => p / total);
+}
+
+// Show characters the way Python's repr() does
+function show(c) {
+  const special = { "\n": "\\n", "\t": "\\t", "\r": "\\r", "\0": "\\x00", "\\": "\\\\" };
+  let inside = special[c] || c;
+  if (c === "'") return '"\'"';
+  if (!special[c] && c.charCodeAt(0) < 32) inside = "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0");
+  return "'" + inside + "'";
+}
+
+function update() {
+  const typed = [...box.value].filter(c => chars.includes(c)).join("");
+  const probs = predict(typed);
+  const order = probs.map((p, i) => i).sort((a, b) => probs[b] - probs[a]).slice(0, 5);
+  result.textContent = order.map(i => (Math.round(probs[i] * 100) + "%").padEnd(6) + show(chars[i])).join("\n");
+}
+
+const box = document.getElementById("box");
+const result = document.getElementById("result");
+
+// Let the Tab key type a tab instead of leaving the box
+box.addEventListener("keydown", e => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    box.setRangeText("\t", box.selectionStart, box.selectionEnd, "end");
+    update();
+  }
+});
+box.addEventListener("input", update);
+
+load().then(() => {
+  box.value = "";
+  box.disabled = false;
+  box.focus();
+  update();
+});
+</script>
+</body>
+</html>
