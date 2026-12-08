@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verilog checker</title>
+<style>
+  body { font-family: sans-serif; max-width: 900px; margin: 24px auto; padding: 0 12px; background: #f4f4f4; }
+  .window { border: 1px solid #7a8fb3; background: #fff; }
+  .title { background: #8aa4d0; color: #fff; font-weight: bold; font-size: 13px; text-align: center; padding: 4px; }
+  textarea { display: block; box-sizing: border-box; width: 100%; height: 300px; border: 0; border-bottom: 1px solid #000;
+             font: 15px Consolas, "DejaVu Sans Mono", monospace; padding: 4px; resize: vertical; outline: none; tab-size: 4; }
+  .bar { background: #d9d9d9; padding: 6px; font-size: 14px; }
+  button { font-size: 14px; padding: 4px 14px; }
+  #out { margin: 0; padding: 6px; font: 15px Consolas, "DejaVu Sans Mono", monospace; white-space: pre-wrap; tab-size: 4; min-height: 3em; }
+  mark { background: #ff8080; border-radius: 2px; cursor: help; }
+  #list { font: 14px Consolas, "DejaVu Sans Mono", monospace; padding: 6px; background: #fff3f3; white-space: pre-wrap; }
+  p { color: #333; }
+</style>
+</head>
+<body>
+<p>Paste a Verilog module and press Check. Red characters are spots where the model was very sure you should have written something else.
+Hover over one to see what it expected. <a href="./">Autocomplete window</a> &middot;
+<a href="https://github.com/eshooper2008-cyber/verilog-char-models">Repo</a></p>
+<div class="window">
+  <div class="title">Verilog checker</div>
+  <textarea id="box" spellcheck="false" disabled>Loading model (26 MB)...</textarea>
+  <div class="bar">
+    <button id="check" disabled>Check</button>
+    &nbsp; Highlight when the model is at least
+    <select id="sure"><option>80</option><option selected>90</option><option>95</option><option>99</option></select>% sure of something else
+    <span id="count"></span>
+  </div>
+  <pre id="out"></pre>
+  <div id="list"></div>
+</div>
+<script>
+let chars, start, n, W1, b1, W2, b2, W3, b3;
+
+async function load() {
+  const meta = await (await fetch("chars.json")).json();
+  chars = meta.chars;
+  start = meta.start;
+  n = chars.length;
+  const w = new Float32Array(await (await fetch("model.bin")).arrayBuffer());
+  let k = 0;
+  function take(size) { const part = w.subarray(k, k + size); k += size; return part; }
+  W1 = take(256 * n * 256);  // stored as [256*n rows][256]
+  b1 = take(256);
+  W2 = take(256 * 256);
+  b2 = take(256);
+  W3 = take(n * 256);
+  b3 = take(n);
+}
+
+// The input is one-hot, so layer 1 just adds up one row of W1 per character.
+function predict(typed) {
+  const s = (start + typed).slice(-256);
+  const h1 = Float32Array.from(b1);
+  for (let pos = 0; pos < 256; pos++) {
+    const row = (pos * n + chars.indexOf(s[pos])) * 256;
+    for (let j = 0; j < 256; j++) h1[j] += W1[row + j];
+  }
+  for (let j = 0; j < 256; j++) h1[j] = Math.max(0, h1[j]);
+
+  const h2 = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let sum = b2[i];
+    for (let j = 0; j < 256; j++) sum += W2[i * 256 + j] * h1[j];
+    h2[i] = Math.max(0, sum);
+  }
+
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = b3[i];
+    for (let j = 0; j < 256; j++) sum += W3[i * 256 + j] * h2[j];
+    out[i] = sum;
+  }
+
+  const biggest = Math.max(...out);
+  let total = 0;
+  const probs = Array.from(out, v => { const e = Math.exp(v - biggest); total += e; return e; });
+  return probs.map(p => p / total);
+}
+
+// Show characters the way Python's repr() does
+function show(c) {
+  const special = { "\n": "\\n", "\t": "\\t", "\r": "\\r", "\0": "\\x00", "\\": "\\\\" };
+  let inside = special[c] || c;
+  if (c === "'") return '"\'"';
+  if (!special[c] && c.charCodeAt(0) < 32) inside = "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0");
+  return "'" + inside + "'";
+}
+
+function check() {
+  const sure = Number(document.getElementById("sure").value) / 100;
+  const text = [...box.value].filter(c => chars.includes(c)).join("");
+  out.textContent = "";
+  const found = [];
+  let line = 1;
+  for (let i = 0; i < text.length; i++) {
+    const probs = predict(text.slice(0, i));
+    let best = 0;
+    for (let k = 1; k < n; k++) if (probs[k] > probs[best]) best = k;
+    const c = text[i];
+    const wrote = probs[chars.indexOf(c)];
+    if (chars[best] !== c && probs[best] >= sure) {
+      const m = document.createElement("mark");
+      const note = "expected " + show(chars[best]) + " " + Math.round(probs[best] * 100) + "%, you wrote " + show(c) + " " + Math.round(wrote * 100) + "%";
+      m.title = note;
+      m.textContent = c === "\n" ? "\u21b5\n" : c;
+      out.appendChild(m);
+      found.push("line " + line + ": " + note);
+    } else {
+      out.appendChild(document.createTextNode(c));
+    }
+    if (c === "\n") line++;
+  }
+  document.getElementById("count").textContent = " — " + found.length + " flagged";
+  document.getElementById("list").textContent = found.join("\n");
+}
+
+const box = document.getElementById("box");
+const out = document.getElementById("out");
+const button = document.getElementById("check");
+
+box.addEventListener("keydown", e => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    box.setRangeText("\t", box.selectionStart, box.selectionEnd, "end");
+  }
+});
+button.addEventListener("click", () => {
+  button.disabled = true;
+  button.textContent = "Checking...";
+  setTimeout(() => { check(); button.disabled = false; button.textContent = "Check"; }, 20);
+});
+
+load().then(() => {
+  box.value = "";
+  box.disabled = false;
+  button.disabled = false;
+  box.focus();
+});
+</script>
+</body>
+</html>
