@@ -13,6 +13,46 @@ The model is a plain multilayer perceptron (MLP).
 
 ---
 
+## Autocomplete window
+
+I made a small window for trying the model live. You type Verilog into the top box, and after every key press the bottom shows the model's 5 most likely next characters with their probabilities. Spaces, new lines and tabs show up as `' '`, `'\n'` and `'\t'`, and the end-of-module separator shows up as `'\x00'`. Each key press needs one pass through the model, so the suggestions update instantly.
+
+### Where it is very confident: syntax and names it has already seen
+
+Keywords are almost certain. After `modul` it gives `e` 100%:
+
+![modul -> e 100%](images/autocomplete_keyword.png)
+
+It also remembers names from earlier in the same module. The clock was declared as `clk`, so after `posedge cl` it gives `k` 97%:
+
+![posedge cl -> k 97%](images/autocomplete_known_name.png)
+
+### Where it is unsure: naming and design choices
+
+Picking a module name is up to the designer, so after `module ` the guesses are spread out (`c` 14%, `s` 11%, `a` 10%...):
+
+![module -> spread out](images/autocomplete_module_name.png)
+
+Same for a new port name. After the second `input wire ` no single choice goes above 17%:
+
+![input wire -> spread out](images/autocomplete_signal_name.png)
+
+Bus widths are a design choice too. After `output reg [` it likes `3` (as in `[31:0]`) at 57%, but `2`, `1`, `7` and `0` are all still possible:
+
+![output reg [ -> 3 57%](images/autocomplete_bus_width.png)
+
+### After `endmodule`: the `\0` separator
+
+Every module in the training data ends with a `\0`, so the model learned where modules stop. After `endmodule` it wants a new line (97%):
+
+![endmodule -> newline 97%](images/autocomplete_endmodule.png)
+
+After that new line it predicts the `\0` separator at 99%. It knows the module is finished:
+
+![endmodule newline -> \0 99%](images/autocomplete_null.png)
+
+---
+
 ## Files
 
 | File | What it is |
@@ -158,22 +198,6 @@ output  [DOR_WIDTH-1:0]   sele_state_n
 ```
 
 It mixes two coding styles: ports declared inside the brackets ending in commas, and ports declared after the brackets ending in semicolons. Both styles are common in the data.
-
----
-
-## Autocomplete window
-
-There's also a small autocomplete window for trying the model live. You type Verilog into a text box, and after every key press it shows the model's 5 most likely next characters with their probabilities. After typing `modul`, the display looks something like this (example numbers):
-
-```
-97%   'e'
-1%    ' '
-1%    '_'
-0%    'd'
-0%    's'
-```
-
-Spaces, new lines and tabs show up as `' '`, `'\n'` and `'\t'`, so invisible characters are easy to see. Each key press needs a single pass through the model, so the suggestions update instantly.
 
 ---
 
