@@ -16,6 +16,7 @@ The model is a plain multilayer perceptron (MLP).
 ## Autocomplete window
 
 **[Try it in your browser](https://eshooper2008-cyber.github.io/verilog-char-models/)**: no install, nothing to download. The model runs right in the web page.
+There is also a [mistake checker](#mistake-checker) that highlights spots where the model thinks you made a typo.
 
 I made a small window for trying the model live. You type Verilog into the top box, and after every key press the bottom shows the model's 5 most likely next characters with their probabilities. Spaces, new lines and tabs show up as `' '`, `'\n'` and `'\t'`, and the end-of-module separator shows up as `'\x00'`. Each key press needs one pass through the model, so the suggestions update instantly.
 
@@ -52,6 +53,45 @@ Every module in the training data ends with a `\0`, so the model learned where m
 After that new line it predicts the `\0` separator at 99%. It knows the module is finished:
 
 ![endmodule newline -> \0 99%](images/autocomplete_null.png)
+
+---
+
+## Mistake checker
+
+**[Try the checker in your browser](https://eshooper2008-cyber.github.io/verilog-char-models/check.html)**
+
+The same model can check code too. You paste in a module and press Check. For every character, the model predicts what should come next from everything before it. If it was at least 90% sure of one character and you wrote a different one, that character turns red. The list underneath shows what it expected. You can set the cut-off to 80, 95 or 99% instead.
+
+### It flags some design choices as mistakes
+
+The model learned what is *common* in Verilog, not what is *correct*. Here is a module with nothing wrong in it, and it still flags 2 spots:
+
+![Correct module, 2 design flags](images/check_clean.png)
+
+- `output reg`: most outputs in the data are `wire`, so it expected `w` (92%). But `reg` is right here because `count` is assigned in an `always` block.
+- The `)` that closes the port list: it expected another port (92%).
+
+These 2 flags show up on every version below. Watch for the new ones.
+
+### Real mistakes get flagged right away
+
+Change one bracket, `[7:0]` to `[7:0)`, and it catches it at 100%:
+
+![Wrong bracket flagged](images/check_bracket.png)
+
+A `;` instead of `,` between ports (91%):
+
+![Semicolon instead of comma flagged](images/check_semicolon.png)
+
+A misspelled keyword, `inptu` (100%):
+
+![inptu flagged](images/check_inptu.png)
+
+A misspelled signal name. The clock was declared as `clk`, so `clok` gets flagged (97%):
+
+![clok flagged](images/check_clok.png)
+
+It doesn't catch everything. In my tests it missed a `;` changed to `:`, a missing `;`, `@[posedge` and `if (rst]`. It only looks backwards, so a mistake that still looks like a normal start of something else gets past it.
 
 ---
 
