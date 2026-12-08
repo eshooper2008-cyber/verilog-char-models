@@ -19,6 +19,7 @@
 <a href="check.html">Check a module for mistakes</a> &middot; <a href="https://github.com/eshooper2008-cyber/verilog-char-models">Back to the repo</a></p>
 <div class="window">
   <div class="title">Verilog autocomplete</div>
+  <div style="background:#d9d9d9;padding:6px;font-size:14px"><button id="example" disabled>Load example</button> &nbsp;Never written Verilog? This loads the start of a small counter. Then keep typing and watch the guesses.</div>
   <textarea id="box" spellcheck="false" disabled>Loading model (26 MB)...</textarea>
   <pre id="result"></pre>
 </div>
@@ -100,9 +101,17 @@ box.addEventListener("keydown", e => {
 });
 box.addEventListener("input", update);
 
+const example = document.getElementById("example");
+example.addEventListener("click", () => {
+  box.value = "module counter (\n    input wire clk,\n    input wire rst,\n    output reg [7:0] count\n);\n\nalways @(posedge cl";
+  box.focus();
+  update();
+});
+
 load().then(() => {
   box.value = "";
   box.disabled = false;
+  example.disabled = false;
   box.focus();
   update();
 });

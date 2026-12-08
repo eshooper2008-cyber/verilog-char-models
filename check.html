@@ -20,13 +20,13 @@
 </head>
 <body>
 <p>Paste a Verilog module and press Check. Red characters are spots where the model was very sure you should have written something else.
-Hover over one to see what it expected. <a href="./">Autocomplete window</a> &middot;
+Hover over one to see what it expected. Never written Verilog? Press <b>Load example</b>: it loads a small counter with 3 typos hidden in it (<code>inptu</code>, <code>[7:0)</code> and <code>clok</code>), then press Check. It will also flag <code>reg</code> and the <code>)</code> after <code>count</code>, which aren't mistakes, just less common choices. <a href="./">Autocomplete window</a> &middot;
 <a href="https://github.com/eshooper2008-cyber/verilog-char-models">Repo</a></p>
 <div class="window">
   <div class="title">Verilog checker</div>
   <textarea id="box" spellcheck="false" disabled>Loading model (26 MB)...</textarea>
   <div class="bar">
-    <button id="check" disabled>Check</button>
+    <button id="check" disabled>Check</button> <button id="example" disabled>Load example</button>
     &nbsp; Highlight when the model is at least
     <select id="sure"><option>80</option><option selected>90</option><option>95</option><option>99</option></select>% sure of something else
     <span id="count"></span>
@@ -130,6 +130,13 @@ box.addEventListener("keydown", e => {
     box.setRangeText("\t", box.selectionStart, box.selectionEnd, "end");
   }
 });
+const example = document.getElementById("example");
+example.addEventListener("click", () => {
+  box.value = "module counter (\n    input wire clk,\n    inptu wire rst,\n    output reg [7:0) count\n);\n\nalways @(posedge clok) begin\n    if (rst)\n        count <= 0;\n    else\n        count <= count + 1;\nend\n\nendmodule\n";
+  out.textContent = "";
+  document.getElementById("list").textContent = "";
+  document.getElementById("count").textContent = "";
+});
 button.addEventListener("click", () => {
   button.disabled = true;
   button.textContent = "Checking...";
@@ -140,6 +147,7 @@ load().then(() => {
   box.value = "";
   box.disabled = false;
   button.disabled = false;
+  example.disabled = false;
   box.focus();
 });
 </script>
