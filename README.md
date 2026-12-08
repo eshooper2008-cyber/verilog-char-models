@@ -48,6 +48,10 @@ numbers, and predicts the next character:
 25,088 inputs → 256 (ReLU) → 256 (ReLU) → 98 scores → softmax → probabilities
 ```
 
+![One-hot encoding](images/one_hot.png)
+
+Both spaces in `clk <= 1;` land on the same position (3), and `<` and `=` sit next to each other only because of where they fall in the sorted list. The network doesn't treat neighbouring positions as similar; each of the 98 positions has its own weights.
+
 ![The network](images/network.png)
 
 Almost all of the parameters are in the first layer: $25{,}088 \times 256 \approx 6.4$ million of the 6.5 million.
