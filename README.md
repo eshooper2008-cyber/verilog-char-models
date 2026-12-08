@@ -9,7 +9,7 @@ A neural network that writes Verilog one character at a time. I trained it in Py
 | Test loss on unseen Verilog | **about 1.1** (random guessing is 4.58) |
 | What that means | on code it has never seen, it narrows each next character down to about 3 likely choices |
 
-This is version 1: a plain multilayer perceptron (MLP). The next version will be an LSTM trained on the same data, so the two can be compared directly.
+The model is a plain multilayer perceptron (MLP).
 
 ---
 
@@ -161,11 +161,21 @@ It mixes two coding styles: ports declared inside the brackets ending in commas,
 
 ---
 
-## Next
+## Autocomplete window
 
-- Train an LSTM on the same data and the same test split, and compare the loss and the generated code
-- Measure how often generated modules compile with Icarus Verilog (`iverilog`)
-- Build batches with one indexing operation instead of a Python loop, and time the difference
+There's also a small autocomplete window for trying the model live. You type Verilog into a text box, and after every key press it shows the model's 5 most likely next characters with their probabilities. After typing `modul`, the display looks something like this (example numbers):
+
+```
+97%   'e'
+1%    ' '
+1%    '_'
+0%    'd'
+0%    's'
+```
+
+Spaces, new lines and tabs show up as `' '`, `'\n'` and `'\t'`, so invisible characters are easy to see. Each key press needs a single pass through the model, so the suggestions update instantly.
+
+---
 
 ## Running it
 
