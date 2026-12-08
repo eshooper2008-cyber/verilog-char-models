@@ -161,18 +161,6 @@ It mixes two coding styles: ports declared inside the brackets ending in commas,
 
 ---
 
-## What I learned
-
-- **Batching matters more than anything else here.** 512 examples per step went from barely learning to a test loss of 1.1, for about the same time per step.
-- **Watch the test loss, not the training loss.** With 6.4 million weights in its first layer, the model can partly memorize the training text. The test set shows whether it's actually learning Verilog.
-- **One-hot encoding** gives every character an equal distance from every other, so the network doesn't assume `a` and `b` are similar just because their numbers are close.
-- **A flattened MLP can't learn structure well.** Each of the 256 input positions has its own weights, so a pattern learned at one position doesn't carry over to another. It learns the local texture of Verilog but not `begin`/`end` matching. That's what the LSTM version is for.
-- **The model only works on input that looks like its training data**, as with the 256 `\0`s and with prompts that don't start with `module`.
-- **The data shapes everything.** Power-pin-heavy chip files led straight to `VVVV` loops, and two coding styles in the data led to a mix of both in the output.
-- **The GPU is only fast with enough work.** For a single prediction, sending work to the GPU takes about as long as the maths itself.
-
----
-
 ## Next
 
 - Train an LSTM on the same data and the same test split, and compare the loss and the generated code
