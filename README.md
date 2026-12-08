@@ -15,7 +15,7 @@ The model is a plain multilayer perceptron (MLP).
 
 ## Autocomplete window
 
-**[Try it in your browser](https://eshooper2008-cyber.github.io/verilog-char-models/)**: no install, nothing to download. The model runs right in the web page.
+**[Try it in your browser](https://eshooper2008-cyber.github.io/verilog-char-models/)**: no install, nothing to download. The model runs right in the web page. If you've never written Verilog, press **Load example** to start from a small counter.
 There is also a [mistake checker](#mistake-checker) that highlights spots where the model thinks you made a typo.
 
 I made a small window for trying the model live. You type Verilog into the top box, and after every key press the bottom shows the model's 5 most likely next characters with their probabilities. Spaces, new lines and tabs show up as `' '`, `'\n'` and `'\t'`, and the end-of-module separator shows up as `'\x00'`. Each key press needs one pass through the model, so the suggestions update instantly.
@@ -61,6 +61,8 @@ After that new line it predicts the `\0` separator at 99%. It knows the module i
 **[Try the checker in your browser](https://eshooper2008-cyber.github.io/verilog-char-models/check.html)**
 
 The same model can check code too. You paste in a module and press Check. For every character, the model predicts what should come next from everything before it. If it was at least 90% sure of one character and you wrote a different one, that character turns red. The list underneath shows what it expected. You can set the cut-off to 80, 95 or 99% instead.
+
+If you don't know Verilog, press **Load example**. It loads the counter below with 3 typos already in it (`inptu`, `[7:0)` and `clok`), so you can just press Check.
 
 ### It flags some design choices as mistakes
 
